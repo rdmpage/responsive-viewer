@@ -1,8 +1,10 @@
 # Responsive Sidebar Mockup
 
-A vanilla HTML/CSS/JS mockup of a responsive document-viewer interface, modelled on the [HathiTrust](https://www.hathitrust.org/) book viewer. It demonstrates a sidebar that adapts to screen size, a top bar with independent menu and search controls, and a floating page-indicator pinned to the bottom of the viewport.
+A vanilla HTML/CSS/JS mockup of a responsive document-viewer interface, modelled on the [HathiTrust](https://www.hathitrust.org/) book viewer (shown below). It demonstrates a sidebar that adapts to screen size, a top bar with independent menu and search controls, and a floating page-indicator pinned to the bottom of the viewport.
 
-The single-file demo lives in `sidebar-mockup.html`.
+![HathiTrust book viewer — the inspiration for this mockup](hathi.png)
+
+The single-file demo lives in `index.html`.
 
 ## What it does
 
@@ -23,16 +25,6 @@ This is the core technique worth understanding. The sidebar uses **the same DOM 
 - **Mobile (≤720px):** layout collapses to a single column. The sidebar becomes a `48px` dark "Options" bar at the top, and tapping it expands the sidebar's `max-height` downward to push content below. The desktop floating toggle is hidden.
 
 A single boolean (`sidebar-open` / `sidebar-closed` class on the layout wrapper) drives both states. The JS `setSidebar(open)` function checks the viewport via a `matchMedia` query and applies the correct class. When the viewport crosses the breakpoint, state resets to that breakpoint's natural default (open on desktop, closed on mobile).
-
-### Why not `<details>`?
-
-An earlier attempt used `<details>` and forced it open on desktop via CSS. That works but has problems:
-
-- The "open by default on desktop, closed by default on mobile" behaviour fights the element's built-in semantics.
-- You inherit the browser's default disclosure triangle and have to override it.
-- The user's open/closed state is owned by the element, making it harder to coordinate with other UI (e.g. a separate desktop toggle button on the seam).
-
-The CSS-grid + class-toggle approach is cleaner because the layout engine defines what "open" means per breakpoint, and JS just flips a boolean.
 
 ## App-shell scrolling
 
