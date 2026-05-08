@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Page images</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #fafafa; }
+  body {
+    min-height: 100%;
+    padding: 24px 0 96px;            /* bottom space so last page can scroll above the indicator */
+    font: 14px system-ui, -apple-system, sans-serif;
+    color: #1a1a1a;
+  }
+  .pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+  .page-img {
+    margin: 0;
+    max-width: min(900px, 92%);
+    width: 100%;
+    background: #fff;
+    border: 1px solid #e4e4e4;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .page-img img { display: block; width: 100%; height: auto; }
+  .page-img figcaption {
+    padding: 6px 10px;
+    color: #666;
+    font-size: 12px;
+    text-align: center;
+    border-top: 1px solid #e4e4e4;
+  }
+</style>
+</head>
+<body>
+<div class="pages" id="pages"></div>
+
+<script>
+  const FOLDER = 'europeanjournal4muse';
+  const PREFIX = 'europeanjournal4muse_';
+  const TOTAL  = 12;
+
+  const container = document.getElementById('pages');
+  const pages = [];
+
+  for (let i = 1; i <= TOTAL; i++) {
+    const num = String(i).padStart(4, '0');
+    const fig = document.createElement('figure');
+    fig.className = 'page-img';
+    fig.dataset.page  = String(i);
+    fig.dataset.label = `Scan ${num}`;
+    const img = document.createElement('img');
+    img.src = `${FOLDER}/${PREFIX}${num}.jpg`;
+    img.alt = `Page ${i}`;
+    if (i > 1) img.loading = 'lazy';
+    const cap = document.createElement('figcaption');
+    cap.textContent = `Scan ${num}`;
+    fig.append(img, cap);
+    container.appendChild(fig);
+    pages.push(fig);
+  }
+
+  // Build initial annotations map from data-label attributes.
+  const annotations = {};
+  pages.forEach(p => { annotations[Number(p.dataset.page)] = p.dataset.label; });
+
+  function send(msg) { parent.postMessage(msg, '*'); }
+
+  // Tell the parent how many pages we have, plus per-page labels.
+  send({ type: 'pages-info', total: TOTAL, annotations });
+
+  // Track which page occupies the largest share of the viewport.
+  let currentPage = 0;
+  const ratios = new Map(pages.map(p => [p, 0]));
+
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) ratios.set(e.target, e.intersectionRatio);
+    let best = pages[0], bestR = -1;
+    for (const p of pages) {
+      const r = ratios.get(p) || 0;
+      if (r > bestR) { bestR = r; best = p; }
+    }
+    const idx = Number(best.dataset.page);
+    if (idx !== currentPage) {
+      currentPage = idx;
+      send({ type: 'page-changed', current: idx, label: best.dataset.label });
+    }
+  }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+
+  pages.forEach(p => io.observe(p));
+
+  // Parent asks us to scroll to a specific page.
+  window.addEventListener('message', (e) => {
+    const msg = e.data || {};
+    if (msg.type === 'goto-page') {
+      const target = pages.find(p => Number(p.dataset.page) === msg.page);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+</script>
+</body>
+</html>

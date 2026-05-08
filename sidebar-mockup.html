@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Responsive Sidebar — mockup v3</title>
+<style>
+  /* ---------- Tokens ----------
+     All colors are neutral. Override these in your own stylesheet
+     to apply branding. The single semantic color is --accent, used
+     for focus rings, the active sidebar toggle, and the floating
+     indicator's background. */
+  :root {
+    --bg:        #fafafa;
+    --panel:     #ffffff;
+    --ink:       #1a1a1a;
+    --muted:     #666666;
+    --line:      #e4e4e4;
+    --accent:    #1a1a1a;     /* override for branding */
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 12px rgba(0,0,0,.08);
+    --shadow-lg: 0 8px 24px rgba(0,0,0,.12);
+    --sidebar-w: 320px;
+    --header-h:  56px;
+    --bar-h:     48px;
+    --radius:    8px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;        /* body never scrolls -> no rubber-band */
+    overscroll-behavior: none;
+  }
+  body {
+    font: 15px/1.5 system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+
+  /* App shell: header + scrolling layout below it */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;          /* dvh handles iOS Safari URL bar correctly */
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    flex: 0 0 var(--header-h);  /* fixed height in the flex column */
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    position: relative;          /* dropdowns anchor to this */
+    z-index: 40;
+  }
+  .icon-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    width: 40px; height: 40px;
+    border-radius: var(--radius);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .icon-btn:hover { background: #f0f0f0; }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon-btn[aria-expanded="true"] { background: #ebebeb; }
+  .icon-btn svg { width: 20px; height: 20px; display: block; }
+
+  .brand {
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: -.01em;
+    margin-left: 4px;
+  }
+
+  /* Inline primary nav — visible only at the Wide breakpoint. */
+  .nav-inline { display: none; gap: 2px; align-items: center; margin-left: 12px; }
+  .nav-inline a {
+    color: var(--ink);
+    text-decoration: none;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    font-size: 14px;
+  }
+  .nav-inline a:hover { background: #f0f0f0; }
+  .nav-inline a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Pushes the right-hand cluster (view-toggle, search) to the edge. */
+  .topbar-spacer { flex: 1; }
+
+  /* ---------- Header dropdown panels ---------- */
+  .dropdown {
+    position: absolute;
+    top: var(--header-h);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: var(--shadow-md);
+    min-width: 240px;
+    padding: 8px;
+    z-index: 50;
+    display: none;
+  }
+  .dropdown[data-open="true"] { display: block; }
+
+  #site-menu { right: 12px; }
+  #site-menu a {
+    display: block;
+    padding: 10px 12px;
+    color: var(--ink);
+    text-decoration: none;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  #site-menu a:hover { background: #f3f3f3; }
+  #site-menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+
+  #search-panel {
+    right: 12px;
+    width: min(420px, calc(100vw - 24px));
+    padding: 14px;
+  }
+  #search-panel label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 8px 0 6px;
+  }
+  #search-panel input[type="search"] {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font: inherit;
+    background: var(--panel);
+  }
+  #search-panel input[type="search"]:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+  #search-panel .scope { display: flex; gap: 6px; margin-bottom: 4px; }
+  #search-panel .scope button {
+    flex: 1;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  #search-panel .scope button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  #search-panel .submit {
+    margin-top: 12px;
+    width: 100%;
+    height: 38px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* ---------- Main layout ----------
+     Layout itself does NOT scroll. Sidebar and content each manage
+     their own overflow so iframe content can be fixed-height while
+     long text content can scroll independently. */
+  .layout {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-rows: 1fr;        /* definite row so .content has a height when its iframes are absolutely positioned */
+    transition: grid-template-columns .25s ease;
+  }
+  .layout.sidebar-closed { grid-template-columns: 0 1fr; }
+
+  .sidebar {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    position: relative;
+  }
+  .sidebar-inner {
+    width: var(--sidebar-w);
+    padding: 20px 20px 80px;
+  }
+  .sidebar h2 {
+    font-size: 18px;
+    line-height: 1.3;
+    margin: 0 0 18px;
+    font-weight: 600;
+  }
+
+  .section { border-top: 1px solid var(--line); }
+  .section:last-of-type { border-bottom: 1px solid var(--line); }
+  .section-toggle {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    padding: 14px 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .section-toggle .chev {
+    width: 1em; height: 1em;
+    margin-left: auto;
+    flex-shrink: 0;
+    transition: transform .2s ease;
+  }
+  .section[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .section-body {
+    padding: 0 4px 16px;
+    display: none;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .section[aria-expanded="true"] .section-body { display: block; }
+  .section-body a { color: var(--ink); text-decoration: underline; }
+  .section-body a:hover { text-decoration: none; }
+  .section-body p { margin: 0 0 10px; }
+
+  /* Floating sidebar toggle on the seam */
+  .close-tab {
+    position: fixed;
+    top: calc(var(--header-h) + 24px);
+    left: calc(var(--sidebar-w) - 18px);
+    z-index: 25;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-md);
+    transition: left .25s ease, transform .25s ease;
+  }
+  .close-tab svg { width: 16px; height: 16px; }
+  body:has(.layout.sidebar-closed) .close-tab {
+    left: 8px;
+    transform: rotate(180deg);
+  }
+
+  /* ---------- Content ----------
+     A single iframe lives here; mode switches replace it entirely.
+     The iframe is the sole scroll/render context. */
+  .content { overflow: hidden; }
+  .content > iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  /* ---------- View toggle (Text / Pages) ---------- */
+  .view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-right: 4px;
+  }
+  .view-toggle button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 6px 12px;
+    font: 13px system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .view-toggle button[aria-pressed="true"] {
+    background: var(--accent);
+    color: #fff;
+  }
+  .view-toggle button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Floating page indicator ----------
+     The wrapper is offset by the sidebar width when the sidebar is
+     open, so the centered card sits in the middle of the content pane
+     rather than the full viewport. */
+  .page-indicator {
+    position: fixed;
+    bottom: 0;
+    left: var(--sidebar-w);
+    right: 0;
+    z-index: 30;
+    display: flex;
+    justify-content: center;
+    pointer-events: none; /* let clicks pass through the wrapper */
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0));
+    transition: left .25s ease;
+  }
+  body:has(.layout.sidebar-closed) .page-indicator { left: 0; }
+  .page-indicator-card {
+    pointer-events: auto;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    box-shadow: var(--shadow-lg);
+    padding: 8px 8px 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 100%;
+    transition: transform .25s ease, opacity .25s ease;
+  }
+  .page-indicator[hidden] { display: none; }
+  .page-indicator-card .label {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .page-indicator-card .annotation {
+    color: rgba(255,255,255,.75);
+    font-weight: 400;
+    border-left: 1px solid rgba(255,255,255,.25);
+    padding-left: 12px;
+  }
+  .page-indicator-card .nav-btn,
+  .page-indicator-card .dismiss {
+    appearance: none;
+    border: 0;
+    background: rgba(255,255,255,.12);
+    color: inherit;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .page-indicator-card .nav-btn:hover,
+  .page-indicator-card .dismiss:hover { background: rgba(255,255,255,.22); }
+  .page-indicator-card .nav-btn svg,
+  .page-indicator-card .dismiss svg { width: 14px; height: 14px; }
+
+  /* On mobile, hide annotation (keep card compact) */
+  @media (max-width: 480px) {
+    .page-indicator-card .annotation { display: none; }
+  }
+  /* On mobile the sidebar isn't a side column — center across full width. */
+  @media (max-width: 720px) {
+    .page-indicator { left: 0; }
+  }
+
+  .options-bar { display: none; }
+
+  /* ---------- Mobile ----------
+     Closed (default on mobile): the sidebar collapses to a 48px "Options"
+     bar at the top of the layout, content fills the rest.
+     Open: the sidebar takes over the entire layout area, hiding content. */
+  @media (max-width: 720px) {
+    .layout, .layout.sidebar-closed {
+      grid-template-columns: 1fr;
+      grid-template-rows: var(--bar-h) 1fr;
+    }
+    .layout.sidebar-open {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr 0;
+    }
+
+    .sidebar {
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .layout.sidebar-open .sidebar { overflow-y: auto; }
+    .layout.sidebar-open .content { display: none; }
+
+    .sidebar-inner { width: 100%; padding: 16px 20px 24px; }
+
+    .close-tab { display: none; }
+
+    .options-bar {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      height: var(--bar-h);
+      padding: 0 16px;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      cursor: pointer;
+      font: 600 15px/1 system-ui, -apple-system, sans-serif;
+      position: sticky;
+      top: 0;                /* sticks inside the layout scroll container */
+      z-index: 10;
+    }
+    .options-bar .chev {
+      width: 1em; height: 1em;
+      margin-left: auto;
+      flex-shrink: 0;
+      transition: transform .2s ease;
+    }
+    .layout.sidebar-open .options-bar .chev { transform: rotate(180deg); }
+
+    .layout:not(.sidebar-open) .sidebar-inner { display: none; }
+  }
+
+  /* ---------- Wide ----------
+     Replace the hamburger dropdown with inline nav links in the topbar. */
+  @media (min-width: 1024px) {
+    #hamburger-btn { display: none; }
+    .nav-inline    { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<header class="topbar">
+  <div class="brand">Site Name</div>
+
+  <nav class="nav-inline" aria-label="Primary">
+    <a href="#">Home</a>
+    <a href="#">About</a>
+    <a href="#">Collections</a>
+    <a href="#">Help</a>
+  </nav>
+
+  <span class="topbar-spacer" aria-hidden="true"></span>
+
+  <div class="view-toggle" role="group" aria-label="Content mode">
+    <button id="view-text"  data-mode="text"  aria-pressed="false">Text</button>
+    <button id="view-pages" data-mode="pages" aria-pressed="true">Pages</button>
+    <button id="view-iiif"  data-mode="iiif"  aria-pressed="false">IIIF</button>
+  </div>
+
+  <button class="icon-btn" id="hamburger-btn"
+          aria-label="Site menu"
+          aria-controls="site-menu"
+          aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <line x1="4" y1="7"  x2="20" y2="7"/>
+      <line x1="4" y1="12" x2="20" y2="12"/>
+      <line x1="4" y1="17" x2="20" y2="17"/>
+    </svg>
+  </button>
+
+  <button class="icon-btn" id="search-btn"
+          aria-label="Search"
+          aria-controls="search-panel"
+          aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/>
+      <line x1="21" y1="21" x2="16.5" y2="16.5"/>
+    </svg>
+  </button>
+
+  <nav id="site-menu" class="dropdown" role="menu" aria-label="Site menu">
+    <a href="#" role="menuitem">Home</a>
+    <a href="#" role="menuitem">About</a>
+    <a href="#" role="menuitem">Collections</a>
+    <a href="#" role="menuitem">Help</a>
+    <hr>
+    <a href="#" role="menuitem">Log in</a>
+    <a href="#" role="menuitem">Feedback</a>
+  </nav>
+
+  <div id="search-panel" class="dropdown" role="dialog" aria-label="Search">
+    <div class="scope" role="tablist">
+      <button class="active" role="tab" aria-selected="true">In this text</button>
+      <button role="tab" aria-selected="false">Full catalog</button>
+    </div>
+    <label for="search-input">Search query</label>
+    <input id="search-input" type="search" placeholder="e.g. endangered species" />
+    <button class="submit">Search</button>
+  </div>
+</header>
+
+<div class="layout sidebar-open" id="layout">
+  <aside class="sidebar" aria-label="Document options">
+    <button class="options-bar" id="options-bar"
+            aria-controls="sidebar-inner"
+            aria-expanded="true">
+      Options
+      <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </button>
+
+    <div class="sidebar-inner" id="sidebar-inner">
+      <h2>Review of Neurepyris Kieffer, 1905 (Hymenoptera, Bethylidae), a new synonym of Pristocera Klug,1808</h2>
+
+      <div class="section" aria-expanded="true">
+        <button class="section-toggle" aria-expanded="true">
+          About this item
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="section-body">
+          <p>12 page scans</p>
+          <p><a href="#">Catalog Record</a><br></p>
+          <p><strong>Rights:</strong><br><a href="#">Creative Commons Attribution 3.0 License</a></p>
+        </div>
+      </div>
+
+      <div class="section">
+        <button class="section-toggle" aria-expanded="false">
+          Download
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="section-body"><p>Download a PDF or plain text of this volume.</p></div>
+      </div>
+
+      <div class="section">
+        <button class="section-toggle" aria-expanded="false">
+          Jump to Section
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="section-body">
+          <p><a href="#">Front Matter</a><br><a href="#">Pros and Cons (p. 15)</a><br><a href="#">Index</a></p>
+        </div>
+      </div>
+
+      <div class="section">
+        <button class="section-toggle" aria-expanded="false">
+          Get This Item
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="section-body"><p>Find in a library near you.</p></div>
+      </div>
+
+      <div class="section">
+        <button class="section-toggle" aria-expanded="false">
+          Share
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div class="section-body"><p>Permalink and citation tools.</p></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="content" id="content" data-mode="pages"></main>
+</div>
+
+<button class="close-tab" id="sidebar-toggle" aria-label="Toggle sidebar"
+        aria-controls="layout" aria-expanded="true" title="Toggle sidebar">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <polyline points="15 18 9 12 15 6"/>
+  </svg>
+</button>
+
+</div><!-- /.app -->
+
+<!-- Floating page indicator -->
+<div class="page-indicator" id="page-indicator" role="status" aria-live="polite">
+  <div class="page-indicator-card">
+    <button class="nav-btn" id="page-prev" aria-label="Previous page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </button>
+    <span class="label">
+      <span id="page-number">Page 15 of 370</span>
+      <span class="annotation" id="page-annotation">Honolulu Meeting</span>
+    </span>
+    <button class="nav-btn" id="page-next" aria-label="Next page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <polyline points="9 18 15 12 9 6"/>
+      </svg>
+    </button>
+    <button class="dismiss" id="page-dismiss" aria-label="Hide page indicator">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="6" y1="6" x2="18" y2="18"/>
+        <line x1="18" y1="6" x2="6" y2="18"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const layout       = document.getElementById('layout');
+  const sidebarToggle= document.getElementById('sidebar-toggle');
+  const optionsBar   = document.getElementById('options-bar');
+  const hamburgerBtn = document.getElementById('hamburger-btn');
+  const searchBtn    = document.getElementById('search-btn');
+  const siteMenu     = document.getElementById('site-menu');
+  const searchPanel  = document.getElementById('search-panel');
+
+  const mqMobile = window.matchMedia('(max-width: 720px)');
+
+  // --- Sidebar ---
+  function setSidebar(open) {
+    if (mqMobile.matches) {
+      layout.classList.toggle('sidebar-open', open);
+      layout.classList.remove('sidebar-closed');
+      optionsBar.setAttribute('aria-expanded', open);
+    } else {
+      layout.classList.toggle('sidebar-closed', !open);
+      layout.classList.remove('sidebar-open');
+      sidebarToggle.setAttribute('aria-expanded', open);
+    }
+  }
+  function isSidebarOpen() {
+    return mqMobile.matches
+      ? layout.classList.contains('sidebar-open')
+      : !layout.classList.contains('sidebar-closed');
+  }
+  setSidebar(!mqMobile.matches);
+  mqMobile.addEventListener('change', () => setSidebar(!mqMobile.matches));
+  sidebarToggle.addEventListener('click', () => setSidebar(!isSidebarOpen()));
+  optionsBar   .addEventListener('click', () => setSidebar(!isSidebarOpen()));
+
+  // --- Header dropdowns ---
+  function setDropdown(panel, btn, open) {
+    panel.dataset.open = open;
+    btn.setAttribute('aria-expanded', open);
+  }
+  function closeAllDropdowns() {
+    setDropdown(siteMenu, hamburgerBtn, false);
+    setDropdown(searchPanel, searchBtn, false);
+  }
+  hamburgerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = siteMenu.dataset.open !== 'true';
+    closeAllDropdowns();
+    if (willOpen) setDropdown(siteMenu, hamburgerBtn, true);
+  });
+  searchBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const willOpen = searchPanel.dataset.open !== 'true';
+    closeAllDropdowns();
+    if (willOpen) {
+      setDropdown(searchPanel, searchBtn, true);
+      setTimeout(() => document.getElementById('search-input').focus(), 50);
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!siteMenu.contains(e.target) && !searchPanel.contains(e.target)) {
+      closeAllDropdowns();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllDropdowns();
+  });
+  document.querySelectorAll('#search-panel .scope button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#search-panel .scope button').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+    });
+  });
+
+  // --- Sidebar accordion sections ---
+  document.querySelectorAll('.section-toggle').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const section = btn.closest('.section');
+      const expanded = section.getAttribute('aria-expanded') === 'true';
+      section.setAttribute('aria-expanded', !expanded);
+      btn.setAttribute('aria-expanded', !expanded);
+    });
+  });
+
+  // --- View toggle (Text / Pages / IIIF) ---
+  // Each mode swap throws away the existing iframe and creates a fresh
+  // one. Simpler than juggling visibility/display on overlapping frames
+  // and avoids Safari's render-tree quirks across modes.
+  const content = document.getElementById('content');
+  const modeButtons = {
+    text:  document.getElementById('view-text'),
+    pages: document.getElementById('view-pages'),
+    iiif:  document.getElementById('view-iiif'),
+  };
+  const MODE_CONFIG = {
+    text:  { src: 'europeanjournal4muse-text/europeanjournal4muse.html', title: 'Article text' },
+    pages: { src: 'pages.html',                                          title: 'Page images' },
+    iiif:  { src: 'europeanjournal4muse/iiif.html',                      title: 'IIIF viewer' },
+  };
+
+  // Reading typography injected into the text iframe. The source HTML
+  // is unstyled (will be Markdown-rendered later) so we style from the
+  // parent and leave the source file untouched.
+  const TEXT_FRAME_CSS = `
+    html { background: #fafafa; }
+    body {
+      margin: 0 auto;
+      max-width: 760px;
+      padding: 32px clamp(16px, 4vw, 56px) 96px;
+      font: 16px/1.6 system-ui, -apple-system, sans-serif;
+      color: #1a1a1a;
+    }
+    h1 { font-size: 24px; line-height: 1.3; margin: 0 0 16px; font-weight: 600; }
+    h2 { font-size: 12px; color: #666; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; margin: 0 0 4px; }
+    h3 { font-size: 18px; margin: 28px 0 8px; font-weight: 600; }
+    p  { margin: 0 0 14px; }
+    a  { color: #1a1a1a; }
+    sup { line-height: 0; font-size: .75em; }
+    img { max-width: 100%; height: auto; display: block; margin: 18px auto; }
+    table { border-collapse: collapse; margin: 16px 0; }
+    td, th { border: 1px solid #e4e4e4; padding: 6px 10px; }
+  `;
+  function injectTextStyles(iframe) {
+    const doc = iframe.contentDocument;
+    if (!doc || !doc.head) return;
+    if (doc.head.querySelector('style[data-injected]')) return;
+    const style = doc.createElement('style');
+    style.dataset.injected = 'true';
+    style.textContent = TEXT_FRAME_CSS;
+    doc.head.appendChild(style);
+  }
+
+  // Page state is only meaningful in pages mode; populated by the iframe.
+  const pageState = { current: 1, total: 1, annotations: {} };
+  let mode = null;
+  let dismissed = false;
+  let currentFrame = null;
+
+  function setMode(next) {
+    if (next === mode) return;
+    mode = next;
+    content.dataset.mode = mode;
+    for (const [k, btn] of Object.entries(modeButtons)) {
+      btn.setAttribute('aria-pressed', k === mode);
+    }
+
+    // Reset pages state; a fresh pages iframe will repopulate it.
+    pageState.current = 1;
+    pageState.total = 1;
+    pageState.annotations = {};
+
+    // Replace the iframe entirely.
+    content.replaceChildren();
+    const cfg = MODE_CONFIG[mode];
+    const iframe = document.createElement('iframe');
+    iframe.title = cfg.title;
+    if (mode === 'text') {
+      iframe.addEventListener('load', () => injectTextStyles(iframe));
+    }
+    iframe.src = cfg.src;
+    content.appendChild(iframe);
+    currentFrame = iframe;
+
+    pageIndicator.hidden = (mode !== 'pages') || dismissed;
+    renderPage();
+  }
+  for (const [k, btn] of Object.entries(modeButtons)) {
+    btn.addEventListener('click', () => setMode(k));
+  }
+
+  // --- Floating page indicator ---
+  const pageNumberEl     = document.getElementById('page-number');
+  const pageAnnotationEl = document.getElementById('page-annotation');
+  const pagePrev         = document.getElementById('page-prev');
+  const pageNext         = document.getElementById('page-next');
+  const pageDismiss      = document.getElementById('page-dismiss');
+  const pageIndicator    = document.getElementById('page-indicator');
+
+  function renderPage() {
+    if (mode !== 'pages') return;
+    pageNumberEl.textContent = `Page ${pageState.current} of ${pageState.total}`;
+    const note = pageState.annotations[pageState.current] || '';
+    pageAnnotationEl.textContent = note;
+    pageAnnotationEl.style.display = note ? '' : 'none';
+    pagePrev.disabled = pageState.current <= 1;
+    pageNext.disabled = pageState.current >= pageState.total;
+    pagePrev.style.opacity = pagePrev.disabled ? .4 : 1;
+    pageNext.style.opacity = pageNext.disabled ? .4 : 1;
+  }
+
+  function gotoPage(n) {
+    if (mode !== 'pages') return;
+    if (n < 1 || n > pageState.total) return;
+    currentFrame?.contentWindow?.postMessage({ type: 'goto-page', page: n }, '*');
+  }
+  pagePrev.addEventListener('click', () => gotoPage(pageState.current - 1));
+  pageNext.addEventListener('click', () => gotoPage(pageState.current + 1));
+  pageDismiss.addEventListener('click', () => {
+    dismissed = true;
+    pageIndicator.hidden = true;
+  });
+
+  // --- Messages from the page-image iframe ---
+  window.addEventListener('message', (e) => {
+    if (mode !== 'pages') return;
+    if (e.source !== currentFrame?.contentWindow) return;
+    const msg = e.data || {};
+    if (msg.type === 'pages-info') {
+      pageState.total = msg.total;
+      pageState.annotations = msg.annotations || {};
+      renderPage();
+    } else if (msg.type === 'page-changed') {
+      pageState.current = msg.current;
+      if (msg.label) pageState.annotations[msg.current] = msg.label;
+      renderPage();
+    }
+  });
+
+  // Initial mode: matches data-mode in markup.
+  setMode('pages');
+</script>
+</body>
+</html>
